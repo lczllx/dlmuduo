@@ -186,7 +186,9 @@ void Connection::Send(const char *data, size_t len)
     //操作时data可能释放了
     Buffer buf;
     buf.WriteAndpush(data, len);
-    _loop->RunInLoop(std::bind(&Connection::SendInLoop, this, std::move(buf)));
+    // 任务持有 shared_ptr：排队期间连接可能已被 ReleaseInLoop 释放且队列中的
+    // 任务晚于释放执行，裸 this 会让 SendInLoop 在已析构对象上运行
+    _loop->RunInLoop(std::bind(&Connection::SendInLoop, shared_from_this(), std::move(buf)));
 }
 
 void Connection::EnableInactiveRelease(int sec)
