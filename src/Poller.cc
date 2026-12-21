@@ -77,7 +77,6 @@ void Poller::Poll(std::vector<Channel *> *active)
     }
     for (int i = 0; i < nfds; i++)
     {
-        DLMUDUO_DEBUG("Poller::Poll() epfd=%d fd=%d events=0x%x", _epfd, _evs[i].data.fd, _evs[i].events);
         auto it = _channels.find(_evs[i].data.fd);
         if (it != _channels.end())
         {
