@@ -55,6 +55,8 @@ if(LCZMUDUO_TOP_LEVEL)
         add_subdirectory(net)
     endif()
     if(BUILD_TESTS)
+        # 必须在顶层调用，ctest 才能从 build 根目录发现 tests/ 里的用例
+        enable_testing()
         add_subdirectory(tests)
     endif()
 
