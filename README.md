@@ -2,10 +2,10 @@
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 [![CI](https://github.com/lczllx/dlmuduo/actions/workflows/ci.yml/badge.svg)](https://github.com/lczllx/dlmuduo/actions/workflows/ci.yml)
-[![Standard](https://img.shields.io/badge/C%2B%2B-14-blue.svg)](https://en.cppreference.com/w/cpp/14)
+[![Standard](https://img.shields.io/badge/C%2B%2B-20-blue.svg)](https://en.cppreference.com/w/cpp/20)
 [![Tests](https://img.shields.io/badge/tests-62%20passing-brightgreen.svg)](tests/)
 
-A high-performance C++14 network library — a rewrite of Chen Shuo's [muduo](https://github.com/chenshuo/muduo), replacing Boost with the C++ standard library. Features an event-driven Reactor pattern with multi-threaded I/O, built-in HTTP server, and URL shortener application.
+A high-performance C++20 network library — a rewrite of Chen Shuo's [muduo](https://github.com/chenshuo/muduo), replacing Boost with the C++ standard library. Features an event-driven Reactor pattern with multi-threaded I/O, built-in HTTP server, and URL shortener application.
 
 ## Features
 

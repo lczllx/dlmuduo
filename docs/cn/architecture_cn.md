@@ -2,7 +2,7 @@
 
 ## 概述
 
-dlmuduo 是一个高性能 C++14 网络库，重写了陈硕的 [muduo](https://github.com/chenshuo/muduo)，将 Boost 依赖替换为 C++ 标准库。采用多线程 Reactor 模式实现高并发 I/O。
+dlmuduo 是一个高性能 C++20 网络库，重写了陈硕的 [muduo](https://github.com/chenshuo/muduo)，将 Boost 依赖替换为 C++ 标准库。采用多线程 Reactor 模式实现高并发 I/O。
 
 ## Reactor 模型
 

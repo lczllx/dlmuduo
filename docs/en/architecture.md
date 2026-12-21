@@ -2,7 +2,7 @@
 
 ## Overview
 
-dlmuduo is a high-performance C++14 network library — a rewrite of Chen Shuo's [muduo](https://github.com/chenshuo/muduo), replacing Boost dependencies with the C++ standard library. It implements a multi-threaded Reactor pattern for high-concurrency I/O.
+dlmuduo is a high-performance C++20 network library — a rewrite of Chen Shuo's [muduo](https://github.com/chenshuo/muduo), replacing Boost dependencies with the C++ standard library. It implements a multi-threaded Reactor pattern for high-concurrency I/O.
 
 ## Reactor Model
 

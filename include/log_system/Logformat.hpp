@@ -14,6 +14,7 @@
 #include<vector>
 #include<cassert>
 #include<sstream>
+#include<utility>
 
 namespace dlmuduo
 { 
@@ -45,8 +46,8 @@ namespace dlmuduo
       class TimeFormatItem:public FormatItem
       {
         public:
-        TimeFormatItem(const std::string &fmt="%H:%M:%S")
-            :_time_format(fmt)
+        TimeFormatItem(std::string fmt="%H:%M:%S")
+            :_time_format(std::move(fmt))
             {}
         virtual void format(std::ostream &os,const Logmsg &msg)override
         {
@@ -95,7 +96,7 @@ namespace dlmuduo
       class TabFormatItem:public FormatItem
       {
         public:
-        virtual void format(std::ostream &os,const Logmsg &)override
+        virtual void format(std::ostream &os,const Logmsg &msg)override
         {
               os<<"\t";
         }
@@ -104,7 +105,7 @@ namespace dlmuduo
       class NlineFormatItem:public FormatItem
       {
         public:
-        virtual void format(std::ostream &os,const Logmsg &)override
+        virtual void format(std::ostream &os,const Logmsg &msg)override
         {
               os<<"\n";
         }
@@ -114,10 +115,10 @@ namespace dlmuduo
       class OtherFormatItem:public FormatItem
       {
         public:
-        OtherFormatItem(const std::string &str)
-            :_str(str)
+        OtherFormatItem(std::string str)
+            :_str(std::move(str))
             {}
-         virtual void format(std::ostream &os,const Logmsg &)override
+         virtual void format(std::ostream &os,const Logmsg &msg)override
         {
              os<<_str;
         }
@@ -140,17 +141,23 @@ namespace dlmuduo
                         */
         public:
         using ptr=std::shared_ptr<Formatter>;//用于在日志器对格式化模块进行管理
-        Formatter(const std::string &pattern="[%d{%H:%M:%S}][%t][%c][%f:%l][%p]%T%m%n")
-        :_pattern(pattern)
+        Formatter(std::string pattern="[%d{%H:%M:%S}][%t][%c][%f:%l][%p]%T%m%n")
+        :_pattern(std::move(pattern))
         {
-            assert(parsePattern());
+            bool ok = parsePattern();
+            if (!ok || _items.empty()) {
+                std::cerr << "[DLMUDUO_LOG] Formatter init FAILED! pattern=" << _pattern
+                          << " ok=" << ok << " items=" << _items.size() << std::endl;
+            }
+            assert(ok);
         }
         //对msg进行格式化，放进流中
         void format(std::ostream &os,const Logmsg &msg)
         {
-          // 空items时输出原始消息
-          if (_items.empty()) 
+          if (_items.empty())
           {
+            static bool once = false;
+            if (!once) { std::cerr << "[DLMUDUO_LOG] format() with empty _items, raw output\n"; once = true; }
             os << msg._payload;
             return;
            }
