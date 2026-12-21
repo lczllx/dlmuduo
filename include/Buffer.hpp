@@ -6,6 +6,7 @@
 #include <cassert>
 #include <cstring>
 #include <string>
+#include <sys/types.h>
 
 #define BUFFER_DEFAULT_SIZE 1024
 
@@ -30,6 +31,9 @@ public:
     void MoveReadoffset(uint64_t len);//读偏移向后移动
     void MoveWriteoffset(uint64_t len);//写偏移向后移动
     void EnsureWritableBytes(uint64_t len);//确保可写空间足够
+    // 从 fd 读取：先写可写区，溢出部分写入栈上临时缓冲区后再追加，避免固定截断
+    // 返回读取字节数（0 表示对端关闭，<0 表示错误且 *savedErrno 保存 errno）
+    ssize_t readFd(int fd, int* savedErrno);
     void Write(const void* data, uint64_t len);//写入数据
     void WriteAndpush(const void* data, uint64_t len);//写入char*并移动写偏移
     void Writestring(const std::string& data);//写入string
