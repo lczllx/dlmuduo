@@ -27,6 +27,10 @@ target_include_directories(lczmuduo
         $<INSTALL_INTERFACE:include/lczmuduo>
 )
 
+# C++20：日志系统头文件使用 std::string_view / std::span / std::jthread，
+# 作为子目录引入时也向使用方传播该标准要求
+target_compile_features(lczmuduo PUBLIC cxx_std_20)
+
 # 线程库（替代裸 pthread）
 target_link_libraries(lczmuduo PUBLIC Threads::Threads)
 

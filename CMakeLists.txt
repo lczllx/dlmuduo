@@ -17,7 +17,7 @@ if(LCZMUDUO_TOP_LEVEL)
     option(BUILD_TESTS "Build unit tests (requires network for GTest download)" OFF)
 
     # C++ 标准
-    set(CMAKE_CXX_STANDARD 14)
+    set(CMAKE_CXX_STANDARD 20)
     set(CMAKE_CXX_STANDARD_REQUIRED ON)
     set(CMAKE_CXX_EXTENSIONS OFF)
 
