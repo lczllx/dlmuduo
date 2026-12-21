@@ -1,8 +1,7 @@
 #include <gtest/gtest.h>
 #include "EventLoop.hpp"
 
-// TimerCancel 仅标记 _cancel=true 防止回调触发，不删除 _timers 条目。
-// HasTimer 在 cancel 后仍返回 true。
+// TimerCancel 会从 _timers/_entries 删除定时器，cancel 后 HasTimer 返回 false。
 
 TEST(TimingWheel, AddAndHasTimer) {
     EventLoop loop;
@@ -11,12 +10,12 @@ TEST(TimingWheel, AddAndHasTimer) {
     EXPECT_TRUE(loop.HasTimer(1));
 }
 
-TEST(TimingWheel, CancelMarksTimer) {
+TEST(TimingWheel, CancelRemovesTimer) {
     EventLoop loop;
     loop.TimerAdd(1, 10, []() { FAIL() << "cancelled timer fired"; });
     EXPECT_TRUE(loop.HasTimer(1));
     loop.TimerCancel(1);
-    EXPECT_TRUE(loop.HasTimer(1));
+    EXPECT_FALSE(loop.HasTimer(1));
 }
 
 TEST(TimingWheel, RefreshExtendsTimer) {

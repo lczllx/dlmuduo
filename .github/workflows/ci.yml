@@ -52,12 +52,8 @@ jobs:
       - name: Run unit tests
         working-directory: build
         run: |
-          # 只运行非 disabled 测试，10s 超时保护
-          timeout 30 ctest --output-on-failure -j$(nproc) || true
-          # 验证关键二进制可运行
-          for t in test_buffer test_any test_eventloop test_socket test_channel test_log_macro; do
-            echo "=== $t ===" && ../bin/$t 2>&1 | grep -E 'PASSED|FAILED'
-          done
+          # 运行全部已注册单元测试；失败或未发现任何用例都让步骤失败
+          timeout 120 ctest --output-on-failure --no-tests=error -j$(nproc)
 
       - name: Echo server smoke test
         working-directory: build

@@ -3,7 +3,7 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 [![CI](https://github.com/lczllx/dlmuduo/actions/workflows/ci.yml/badge.svg)](https://github.com/lczllx/dlmuduo/actions/workflows/ci.yml)
 [![Standard](https://img.shields.io/badge/C%2B%2B-20-blue.svg)](https://en.cppreference.com/w/cpp/20)
-[![Tests](https://img.shields.io/badge/tests-62%20passing-brightgreen.svg)](tests/)
+[![Tests](https://img.shields.io/badge/tests-68%20passing-brightgreen.svg)](tests/)
 
 A high-performance C++20 network library — a rewrite of Chen Shuo's [muduo](https://github.com/chenshuo/muduo), replacing Boost with the C++ standard library. Features an event-driven Reactor pattern with multi-threaded I/O, built-in HTTP server, and URL shortener application.
 
@@ -81,7 +81,7 @@ dlmuduo/
 ├── src/            Core library (Reactor, Poller, Timer, ...)
 ├── net/http/       HTTP server + URL shortener
 ├── example/        Echo server + concurrent connection test
-├── tests/          62 unit tests (GTest)
+├── tests/          68 unit tests (GTest)
 ├── autobuild/      Build, dependency, and Docker management scripts
 ├── docs/           Architecture, benchmarks, shortener design
 ├── flowchart/      Reactor model diagrams
@@ -94,7 +94,7 @@ dlmuduo/
 cmake .. -DBUILD_TESTS=ON && make -j$(nproc) && ctest
 ```
 
-62 tests covering 10 modules: Buffer, Any, Socket, Channel, EventLoop, TimingWheel, Connection, LoopThread, LoopThreadPool, TcpServer.
+68 tests covering 11 modules: Buffer, Any, Socket, Channel, EventLoop, TimingWheel, Connection, LoopThread, LoopThreadPool, TcpServer, LogMacro.
 
 ## Known Limitations
 

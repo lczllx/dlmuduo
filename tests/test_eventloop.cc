@@ -23,7 +23,7 @@ TEST(EventLoop, TimerAddAndCancel) {
     loop.TimerAdd(1, 10, []() {});
     EXPECT_TRUE(loop.HasTimer(1));
     loop.TimerCancel(1);
-    EXPECT_TRUE(loop.HasTimer(1));  // cancel 不删 _timers 条目
+    EXPECT_FALSE(loop.HasTimer(1));  // cancel 会从 _timers 移除条目
 }
 
 TEST(EventLoop, TimerRefresh) {
