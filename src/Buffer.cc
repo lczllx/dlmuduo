@@ -1,5 +1,7 @@
 #include "../include/Buffer.hpp"
 #include <arpa/inet.h>
+#include <sys/uio.h>
+#include <cerrno>
 
 Buffer::Buffer() : _read_idx(0), _write_idx(0), _buffer(BUFFER_DEFAULT_SIZE) {}
 
@@ -24,7 +26,7 @@ void Buffer::MoveWriteoffset(uint64_t len)
 // 缓冲区整理策略（避免不必要的扩容）：
 // 1. 尾部空间够 → 不操作
 // 2. 头部+尾部空间够 → std::copy 将可读数据搬到起始位置，归并碎片
-// 3. 以上都不够 → resize 扩容到恰好容纳（不预扩，节约内存）
+// 3. 以上都不够 → 按 2 倍几何扩容，至少容纳 _write_idx + len
 void Buffer::EnsureWritableBytes(uint64_t len)
 {
     if (TailIdleSize() >= len)
@@ -38,8 +40,39 @@ void Buffer::EnsureWritableBytes(uint64_t len)
     }
     else
     {
-        _buffer.resize(_write_idx + len);//空间不够就扩容
+        uint64_t required = _write_idx + len;
+        uint64_t new_size = _buffer.size() * 2;
+        if (new_size < required)
+            new_size = required;
+        _buffer.resize(new_size);//空间不够就按几何倍数扩容
     }
+}
+
+ssize_t Buffer::readFd(int fd, int* savedErrno)
+{
+    char extrabuf[65536];
+    struct iovec vec[2];
+    const size_t writable = TailIdleSize();
+    vec[0].iov_base = GetWritePtr();
+    vec[0].iov_len = writable;
+    vec[1].iov_base = extrabuf;
+    vec[1].iov_len = sizeof(extrabuf);
+    const int iovcnt = (writable < sizeof(extrabuf)) ? 2 : 1;
+    const ssize_t n = ::readv(fd, vec, iovcnt);
+    if (n < 0)
+    {
+        *savedErrno = errno;
+    }
+    else if (static_cast<size_t>(n) <= writable)
+    {
+        _write_idx += n;
+    }
+    else
+    {
+        _write_idx += writable;
+        WriteAndpush(extrabuf, n - writable);
+    }
+    return n;
 }
 
 void Buffer::Write(const void *data, uint64_t len)

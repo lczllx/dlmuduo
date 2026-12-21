@@ -7,6 +7,10 @@
 Connection::Connection(EventLoop *loop, uint64_t cone_id, int sockfd)
     : _conne_id(cone_id), _sockfd(sockfd), _enable_inactive_release(false), _loop(loop), _status(CONNECTING), _socket(sockfd), _conne_channel(loop, sockfd)
 {
+    // readFd 使用 readv（无 MSG_DONTWAIT），连接 fd 必须是非阻塞的，
+    // 避免 epoll 可读事件被提前消费后在这里阻塞事件循环
+    _socket.NoBlock();
+
     // 记录对端地址：服务端 accept 后 / 客户端 connect 后均可通过 getpeername 拿到
     struct sockaddr_in peer;
     socklen_t len = sizeof(peer);
@@ -29,13 +33,19 @@ Connection::~Connection()
 
 void Connection::HandleRead()
 {
-    char buf[65536];
-    ssize_t ret = _socket.NonBlockRecv(buf, 65535);//防止缓冲区没有数据造成阻塞
+    int savedErrno = 0;
+    ssize_t ret = _in_buffer.readFd(_sockfd, &savedErrno);
     if (ret < 0)
     {
+        if (savedErrno == EAGAIN || savedErrno == EWOULDBLOCK || savedErrno == EINTR)
+            return;
+        DLMUDUO_ERROR("socket Recv failed errno=%d (%s)", savedErrno, strerror(savedErrno));
         return ShutdownInLoop();
     }
-    _in_buffer.WriteAndpush(buf, ret);//数据放入输入缓冲区
+    if (ret == 0)
+    {
+        return ShutdownInLoop();//对端关闭连接
+    }
     if (_in_buffer.ReadableBytes() > 0 && _message_cb)
     {
         return _message_cb(shared_from_this(), &_in_buffer);//有数据调用有新数据接收成功的回调
