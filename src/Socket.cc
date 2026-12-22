@@ -100,7 +100,8 @@ ssize_t Socket::NonBlockRecv(void *buf,size_t len)
 
 ssize_t Socket::Send(const void *buf,size_t len,int flag)
 {
-    ssize_t ret=send(_sockfd,buf,len,flag);
+    // 对端已关闭时返回 EPIPE 而非触发 SIGPIPE 终止进程
+    ssize_t ret=send(_sockfd,buf,len,flag | MSG_NOSIGNAL);
     if(ret<0)
     {
         if (errno == EAGAIN || errno == EINTR) //
