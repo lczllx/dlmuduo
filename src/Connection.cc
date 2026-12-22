@@ -180,7 +180,7 @@ void Connection::EnableInactiveReleaseInLoop(int sec)
     if (_loop->HasTimer(_conne_id))
         _loop->TimerReflesh(_conne_id); // 存在就刷新活跃度
     else
-        _loop->TimerAdd(_conne_id, sec, std::bind(&Connection::Release, this)); // 不存在就添加
+        _loop->TimerAdd(_conne_id, sec, std::bind(&Connection::Release, shared_from_this())); // 不存在就添加
 }
 
 void Connection::CancelInactiveReleaseInLoop()
@@ -201,7 +201,7 @@ void Connection::UpgradeInLoop(const Any &context, const ConnectedCallBack &conn
 
 void Connection::Established()
 {
-    _loop->RunInLoop(std::bind(&Connection::EstablishedInLoop, this));
+    _loop->RunInLoop(std::bind(&Connection::EstablishedInLoop, shared_from_this()));
 }
 
 void Connection::Send(const char *data, size_t len)
@@ -246,29 +246,31 @@ void Connection::Send(const char *data, size_t len)
 
 void Connection::EnableInactiveRelease(int sec)
 {
-    _loop->RunInLoop(std::bind(&Connection::EnableInactiveReleaseInLoop, this, sec));
+    _loop->RunInLoop(std::bind(&Connection::EnableInactiveReleaseInLoop, shared_from_this(), sec));
 }
 
 void Connection::CancelInactiveRelease()
 {
-    _loop->RunInLoop(std::bind(&Connection::CancelInactiveReleaseInLoop, this));
+    _loop->RunInLoop(std::bind(&Connection::CancelInactiveReleaseInLoop, shared_from_this()));
 }
 
 void Connection::Shutdown()
 {
-    _loop->RunInLoop(std::bind(&Connection::ShutdownInLoop, this));
+    _loop->RunInLoop(std::bind(&Connection::ShutdownInLoop, shared_from_this()));
 }
 
 // Release 必须用 TasksInLoop 而非 RunInLoop：
 // Channel 回调栈内调用 Release → RunInLoop 会同步执行 → Connection 立即析构
 // → 回到 HandleEvent 后访问已释放的 event_cb → use-after-free
+// 任务持有 shared_ptr：同一轮事件可能多次调用 Release 产生多个排队任务，
+// 首个任务触发 RemoveConnection 释放最后一个引用后，其余任务仍需访问对象
 void Connection::Release()
 {
-    _loop->TasksInLoop(std::bind(&Connection::ReleaseInLoop, this));
+    _loop->TasksInLoop(std::bind(&Connection::ReleaseInLoop, shared_from_this()));
 }
 
 //协议切换，必须在eventloop线程内立即执行
 void Connection::Upgrade(const Any &context, const ConnectedCallBack &connected_cb, const ClosedCallBack &closed_cb, const MessageCallBack &message_cb, const AnyEventCallBack &event_cb)
 {
-    _loop->RunInLoop(std::bind(&Connection::UpgradeInLoop, this, context, connected_cb, closed_cb, message_cb, event_cb));
+    _loop->RunInLoop(std::bind(&Connection::UpgradeInLoop, shared_from_this(), context, connected_cb, closed_cb, message_cb, event_cb));
 }
