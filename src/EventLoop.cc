@@ -30,8 +30,10 @@ void EventLoop::Start() {
     _thread_id.store(std::this_thread::get_id(), std::memory_order_seq_cst);
     DLMUDUO_DEBUG("EventLoop::Start() tid=%lu",
               (unsigned long)std::hash<std::thread::id>()(std::this_thread::get_id()));
+    // 复用活跃事件缓冲，避免每轮循环重新分配；每轮先清空上一轮的 Channel*
+    std::vector<Channel*> actives;
     while(!_quit) {
-        std::vector<Channel*> actives;
+        actives.clear();
         _poller.Poll(&actives);
         for(auto &e : actives) {
             e->HandleEvent();
