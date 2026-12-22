@@ -16,8 +16,10 @@ private:
     bool _enable_inactive_release;//是否启用非活跃连接自动断开
     EventLoop _base_loop;//主reactor
     Acceptor _acceptor;//监听套接字的管理对象
-    LoopThreadPool _pool;//从属线程池
+    // 析构时 _pool 必须先于 _connections 销毁：先 Quit+join 从属线程，
+    // 再由主线程释放连接，避免 worker 仍在执行 Connection 回调时对象被销毁
     std::unordered_map<uint64_t, PtrConnection> _connections;//保存管理所有的连接对应的指针
+    LoopThreadPool _pool;//从属线程池
 
     //使用者设置给connection模块的回调
     ConnectedCallBack _connected_cb;

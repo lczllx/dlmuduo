@@ -6,8 +6,8 @@
 
 
 EventLoop::EventLoop() :
-    _quit(false),
     _thread_id(std::this_thread::get_id()),
+    _quit(false),
     _eventfd(CreateEventfd()),
     _event_channel(new Channel(this, _eventfd)),
     _timerqueue(this) {
@@ -25,6 +25,9 @@ EventLoop::~EventLoop() {
 }
 
 void EventLoop::Start() {
+    // EventLoop 可能在别的线程构造、在当前线程 Start（如 TcpServer 的 base loop），
+    // 以 Start 线程作为循环线程；seq_cst 保证与 Quit() 读取 thread_id / 写 _quit 的顺序
+    _thread_id.store(std::this_thread::get_id(), std::memory_order_seq_cst);
     DLMUDUO_DEBUG("EventLoop::Start() tid=%lu",
               (unsigned long)std::hash<std::thread::id>()(std::this_thread::get_id()));
     while(!_quit) {
@@ -115,7 +118,7 @@ void EventLoop::TasksInLoop(Tasks&& t) {
 }
 
 bool EventLoop::IsInLoop() {
-    return (_thread_id == std::this_thread::get_id());
+    return (_thread_id.load(std::memory_order_seq_cst) == std::this_thread::get_id());
 }
 
 void EventLoop::UpdateEvent(Channel* channel) {
@@ -155,5 +158,5 @@ bool EventLoop::HasTimer(uint64_t id) {
 }
 
 void EventLoop::AssertInLoop() {
-    assert(_thread_id == std::this_thread::get_id());
+    assert(IsInLoop());
 }

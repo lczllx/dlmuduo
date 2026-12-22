@@ -1,6 +1,7 @@
 #include <gtest/gtest.h>
 #include "EventLoop.hpp"
 #include <functional>
+#include <future>
 #include <thread>
 #include <utility>
 
@@ -121,4 +122,19 @@ TEST(EventLoop, TasksInLoopLvalueCopiesTask) {
     EXPECT_GT(MoveProbe::copies, 0);
     loop.Start();
     EXPECT_TRUE(called);
+}
+
+TEST(EventLoop, StartOnOtherThreadUpdatesLoopThread) {
+    EventLoop loop;
+    EXPECT_TRUE(loop.IsInLoop());
+
+    std::promise<bool> in_loop;
+    std::future<bool> result = in_loop.get_future();
+    std::thread runner([&]() { loop.Start(); });
+    loop.TasksInLoop([&]() {
+        in_loop.set_value(loop.IsInLoop());
+        loop.Quit();
+    });
+    runner.join();
+    EXPECT_TRUE(result.get());
 }

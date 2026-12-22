@@ -2,7 +2,7 @@
 #include "log_system/lcz_log.h"
 
 TcpServer::TcpServer(int port)
-    : _next_id(0), _port(port), _enable_inactive_release(false), _acceptor(&_base_loop, port), _pool(&_base_loop) {}
+    : _next_id(0), _port(port), _enable_inactive_release(false), _acceptor(&_base_loop, port), _connections(), _pool(&_base_loop) {}
 
 void TcpServer::SetThreadCnt(int cnt)
 {
