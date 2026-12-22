@@ -4,6 +4,8 @@
 #include <future>
 #include <thread>
 #include <utility>
+#include <sys/eventfd.h>
+#include <unistd.h>
 
 namespace {
 struct MoveProbe {
@@ -137,4 +139,39 @@ TEST(EventLoop, StartOnOtherThreadUpdatesLoopThread) {
     });
     runner.join();
     EXPECT_TRUE(result.get());
+}
+
+TEST(EventLoop, ActiveBufferClearedBetweenIterations) {
+    EventLoop loop;
+    int efd = eventfd(0, EFD_NONBLOCK);
+    ASSERT_GE(efd, 0);
+    Channel ch(&loop, efd);
+    int callback_calls = 0;
+    int read_calls = 0;
+    ch.SetReadCallback([&]() {
+        ++callback_calls;
+        uint64_t v = 0;
+        if (::read(efd, &v, sizeof(v)) < 0)
+            return;
+        ++read_calls;
+        if (read_calls == 1) {
+            loop.TasksInLoop([&]() {
+                uint64_t one = 1;
+                ssize_t n = ::write(efd, &one, sizeof(one));
+                (void)n;
+            });
+        } else if (read_calls == 2) {
+            loop.Quit();
+        }
+    });
+    ch.EnableRead();
+
+    uint64_t one = 1;
+    ASSERT_EQ(::write(efd, &one, sizeof(one)), static_cast<ssize_t>(sizeof(one)));
+    loop.Start();
+
+    ch.Remove();
+    ::close(efd);
+    EXPECT_EQ(read_calls, 2);
+    EXPECT_EQ(callback_calls, 2);
 }
