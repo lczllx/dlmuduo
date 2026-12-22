@@ -8,6 +8,8 @@
 EventLoop::EventLoop() :
     _thread_id(std::this_thread::get_id()),
     _quit(false),
+    _running(false),
+    _calling_task(false),
     _eventfd(CreateEventfd()),
     _event_channel(new Channel(this, _eventfd)),
     _timerqueue(this) {
@@ -30,6 +32,7 @@ void EventLoop::Start() {
     _thread_id.store(std::this_thread::get_id(), std::memory_order_seq_cst);
     DLMUDUO_DEBUG("EventLoop::Start() tid=%lu",
               (unsigned long)std::hash<std::thread::id>()(std::this_thread::get_id()));
+    _running.store(true, std::memory_order_relaxed);
     // 复用活跃事件缓冲，避免每轮循环重新分配；每轮先清空上一轮的 Channel*
     std::vector<Channel*> actives;
     while(!_quit) {
@@ -40,6 +43,7 @@ void EventLoop::Start() {
         }
         RunAllTask();
     }
+    _running.store(false, std::memory_order_relaxed);
     // 退出前执行残留任务（如 Connection 的 Release 回调）
     RunAllTask();
 }
@@ -58,9 +62,11 @@ void EventLoop::RunAllTask() {
         std::unique_lock<std::mutex> _lock(_mutex);
         _task.swap(tmp);
     }
+    _calling_task.store(true, std::memory_order_relaxed);
     for(auto &task : tmp) {
         task();
     }
+    _calling_task.store(false, std::memory_order_relaxed);
 }
 
 int EventLoop::CreateEventfd() {
@@ -108,7 +114,11 @@ void EventLoop::TasksInLoop(const Tasks& t) {
         std::unique_lock<std::mutex> _lock(_mutex);
         _task.push_back(t);
     }
-    WeakupEventfd();//唤醒有可能因为没有事件就绪而造成的epoll阻塞
+    // 在 loop 线程处理事件时，本轮事件处理完会立刻 RunAllTask，无需唤醒；
+    // Start 前或正在执行任务队列时（任务内继续入队）仍需 eventfd 唤醒
+    if (!IsInLoop() || !_running.load(std::memory_order_relaxed) ||
+        _calling_task.load(std::memory_order_relaxed))
+        WeakupEventfd();//唤醒有可能因为没有事件就绪而造成的epoll阻塞
 }
 
 void EventLoop::TasksInLoop(Tasks&& t) {
@@ -116,7 +126,11 @@ void EventLoop::TasksInLoop(Tasks&& t) {
         std::unique_lock<std::mutex> _lock(_mutex);
         _task.push_back(std::move(t));
     }
-    WeakupEventfd();//唤醒有可能因为没有事件就绪而造成的epoll阻塞
+    // 在 loop 线程处理事件时，本轮事件处理完会立刻 RunAllTask，无需唤醒；
+    // Start 前或正在执行任务队列时（任务内继续入队）仍需 eventfd 唤醒
+    if (!IsInLoop() || !_running.load(std::memory_order_relaxed) ||
+        _calling_task.load(std::memory_order_relaxed))
+        WeakupEventfd();//唤醒有可能因为没有事件就绪而造成的epoll阻塞
 }
 
 bool EventLoop::IsInLoop() {
