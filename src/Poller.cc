@@ -20,8 +20,9 @@ Poller::Poller() : _evs(MAX_EPOLLEVENTS)
 void Poller::Update(Channel *channel, int op)
 {
     int fd = channel->Fd();
-    struct epoll_event ev;
-    ev.data.fd = fd;
+    struct epoll_event ev{};
+    // 直接把 Channel* 放进 epoll_event，Poll 返回时无需再查 fd -> Channel 映射
+    ev.data.ptr = channel;
     ev.events = channel->Events();
     int ret = epoll_ctl(_epfd, op, fd, &ev);
     if (ret < 0)
@@ -77,16 +78,11 @@ void Poller::Poll(std::vector<Channel *> *active)
     }
     for (int i = 0; i < nfds; i++)
     {
-        auto it = _channels.find(_evs[i].data.fd);
-        if (it != _channels.end())
+        Channel* channel = static_cast<Channel*>(_evs[i].data.ptr);
+        if (channel != nullptr)
         {
-            Channel* channel = it->second;
             channel->SetREvent(_evs[i].events); // 设置返回事件
             active->push_back(channel);
-        }
-        else
-        {
-            DLMUDUO_WARN("Epoll event for unknown fd=%d",_evs[i].data.fd); // 处理未知fd事件
         }
     }
 }

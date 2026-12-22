@@ -15,7 +15,7 @@ class Poller
 private:
     int _epfd;
     std::vector<struct epoll_event> _evs;//
-    std::unordered_map<int, Channel *> _channels;//管理描述符和对应的channel
+    std::unordered_map<int, Channel *> _channels;//已注册 fd 集合，用于区分 ADD/MOD；事件派发直接用 epoll_event.data.ptr
 
     void Update(Channel *channel, int op);//根据具体操作类型更新epoll
     bool HasChannel(Channel *channel);//判断 fd 是否已被 Poller 管理，用于区分 ADD/MOD

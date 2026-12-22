@@ -93,3 +93,19 @@ TEST(Channel, DuplicateWriteToggleSkipsEpollCtl) {
     ::close(sv[0]);
     ::close(sv[1]);
 }
+
+TEST(Channel, PollerRegistersChannelPointer) {
+    EventLoop loop;
+    int sv[2];
+    ASSERT_EQ(::socketpair(AF_UNIX, SOCK_STREAM, 0, sv), 0);
+    Channel ch(&loop, sv[0]);
+
+    test_spy::ResetEpollCtlCalls();
+    ch.EnableRead();
+    EXPECT_EQ(test_spy::EpollCtlCallCount(), 1);
+    EXPECT_EQ(test_spy::LastEpollCtlDataPtr(), static_cast<void*>(&ch));
+
+    ch.Remove();
+    ::close(sv[0]);
+    ::close(sv[1]);
+}
