@@ -1,5 +1,27 @@
 #include <gtest/gtest.h>
 #include "EventLoop.hpp"
+#include <functional>
+#include <thread>
+#include <utility>
+
+namespace {
+struct MoveProbe {
+    EventLoop* loop;
+    bool* called;
+    static int copies;
+    static int moves;
+
+    MoveProbe(EventLoop* l, bool* c) : loop(l), called(c) {}
+    MoveProbe(const MoveProbe& other) : loop(other.loop), called(other.called) { ++copies; }
+    MoveProbe(MoveProbe&& other) noexcept : loop(other.loop), called(other.called) { ++moves; }
+    void operator()() const {
+        *called = true;
+        loop->Quit();
+    }
+};
+int MoveProbe::copies = 0;
+int MoveProbe::moves = 0;
+}  // namespace
 
 TEST(EventLoop, IsInLoop) {
     EventLoop loop;
@@ -51,4 +73,52 @@ TEST(EventLoop, MultipleTimers) {
     loop.TimerCancel(2);
     loop.TimerCancel(1);
     loop.TimerCancel(3);
+}
+
+TEST(EventLoop, TasksInLoopRvalueMovesTask) {
+    EventLoop loop;
+    bool called = false;
+    MoveProbe::copies = 0;
+    MoveProbe::moves = 0;
+    std::function<void()> task = MoveProbe(&loop, &called);
+    MoveProbe::copies = 0;
+    MoveProbe::moves = 0;
+
+    loop.TasksInLoop(std::move(task));
+    EXPECT_EQ(MoveProbe::copies, 0);
+
+    loop.Start();
+    EXPECT_TRUE(called);
+    EXPECT_EQ(MoveProbe::copies, 0);
+}
+
+TEST(EventLoop, RunInLoopRvalueFromOtherThread) {
+    EventLoop loop;
+    bool called = false;
+    std::function<void()> task = MoveProbe(&loop, &called);
+    MoveProbe::copies = 0;
+    MoveProbe::moves = 0;
+
+    std::thread producer([&]() {
+        loop.RunInLoop(std::move(task));
+    });
+    producer.join();
+
+    EXPECT_EQ(MoveProbe::copies, 0);
+    loop.Start();
+    EXPECT_TRUE(called);
+    EXPECT_EQ(MoveProbe::copies, 0);
+}
+
+TEST(EventLoop, TasksInLoopLvalueCopiesTask) {
+    EventLoop loop;
+    bool called = false;
+    std::function<void()> task = MoveProbe(&loop, &called);
+    MoveProbe::copies = 0;
+    MoveProbe::moves = 0;
+
+    loop.TasksInLoop(task);
+    EXPECT_GT(MoveProbe::copies, 0);
+    loop.Start();
+    EXPECT_TRUE(called);
 }

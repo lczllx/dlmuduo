@@ -11,6 +11,7 @@ void Channel::EnableRead() {
 }
 
 void Channel::EnableWrite() { 
+    if (_events & EPOLLOUT) return;
     _events |= EPOLLOUT; 
     Update(); 
 }
@@ -21,6 +22,7 @@ void Channel::DisableRead() {
 }
 
 void Channel::DisableWrite() { 
+    if ((_events & EPOLLOUT) == 0) return;
     _events &= ~EPOLLOUT; 
     Update(); 
 }

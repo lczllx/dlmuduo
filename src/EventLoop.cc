@@ -93,10 +93,23 @@ void EventLoop::RunInLoop(const Tasks& t) {
     return TasksInLoop(t);//压入任务池
 }
 
+void EventLoop::RunInLoop(Tasks&& t) {
+    if(IsInLoop()) return t();
+    return TasksInLoop(std::move(t));//压入任务池
+}
+
 void EventLoop::TasksInLoop(const Tasks& t) {
     {
         std::unique_lock<std::mutex> _lock(_mutex);
         _task.push_back(t);
+    }
+    WeakupEventfd();//唤醒有可能因为没有事件就绪而造成的epoll阻塞
+}
+
+void EventLoop::TasksInLoop(Tasks&& t) {
+    {
+        std::unique_lock<std::mutex> _lock(_mutex);
+        _task.push_back(std::move(t));
     }
     WeakupEventfd();//唤醒有可能因为没有事件就绪而造成的epoll阻塞
 }

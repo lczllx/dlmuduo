@@ -1,9 +1,12 @@
 #include <gtest/gtest.h>
 #include "Channel.hpp"
 #include "EventLoop.hpp"
+#include "epoll_ctl_spy.hpp"
 #include <sys/eventfd.h>
+#include <sys/socket.h>
 #include <thread>
 #include <atomic>
+#include <unistd.h>
 
 TEST(Channel, EnableDisableRead) {
     // 在一个独立线程中运行 EventLoop
@@ -62,4 +65,31 @@ TEST(Channel, UpdateAndRemove) {
     ch.Remove();
     close(efd);
     SUCCEED();
+}
+
+TEST(Channel, DuplicateWriteToggleSkipsEpollCtl) {
+    EventLoop loop;
+    int sv[2];
+    ASSERT_EQ(::socketpair(AF_UNIX, SOCK_STREAM, 0, sv), 0);
+    Channel ch(&loop, sv[0]);
+    ch.EnableRead();
+
+    test_spy::ResetEpollCtlCalls();
+    ch.EnableWrite();
+    EXPECT_TRUE(ch.WriteAble());
+    EXPECT_EQ(test_spy::EpollCtlCallCount(), 1);
+
+    ch.EnableWrite();
+    EXPECT_EQ(test_spy::EpollCtlCallCount(), 1);
+
+    ch.DisableWrite();
+    EXPECT_FALSE(ch.WriteAble());
+    EXPECT_EQ(test_spy::EpollCtlCallCount(), 2);
+
+    ch.DisableWrite();
+    EXPECT_EQ(test_spy::EpollCtlCallCount(), 2);
+
+    ch.Remove();
+    ::close(sv[0]);
+    ::close(sv[1]);
 }
