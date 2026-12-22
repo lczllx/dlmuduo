@@ -7,6 +7,9 @@
 #include <thread>
 #include <atomic>
 #include <unistd.h>
+#include <memory>
+#include <string>
+#include <vector>
 
 TEST(Channel, EnableDisableRead) {
     // 在一个独立线程中运行 EventLoop
@@ -106,6 +109,68 @@ TEST(Channel, PollerRegistersChannelPointer) {
     EXPECT_EQ(test_spy::LastEpollCtlDataPtr(), static_cast<void*>(&ch));
 
     ch.Remove();
+    ::close(sv[0]);
+    ::close(sv[1]);
+}
+
+namespace {
+struct CopyProbe {
+    int* copies;
+    explicit CopyProbe(int* c) : copies(c) {}
+    CopyProbe(const CopyProbe& other) : copies(other.copies) { ++*copies; }
+    CopyProbe(CopyProbe&& other) noexcept : copies(other.copies) {}
+    void operator()() const {}
+};
+}  // namespace
+
+TEST(Channel, HandleEventOnlyCopiesNeededCallbacks) {
+    EventLoop loop;
+    int sv[2];
+    ASSERT_EQ(::socketpair(AF_UNIX, SOCK_STREAM, 0, sv), 0);
+    Channel ch(&loop, sv[0]);
+    int read_copies = 0, write_copies = 0, error_copies = 0, close_copies = 0;
+    ch.SetReadCallback(CopyProbe(&read_copies));
+    ch.SetWriteCallback(CopyProbe(&write_copies));
+    ch.SetErrorCallback(CopyProbe(&error_copies));
+    ch.SetCloseCallback(CopyProbe(&close_copies));
+
+    read_copies = write_copies = error_copies = close_copies = 0;
+    ch.SetREvent(EPOLLIN);
+    ch.HandleEvent();
+
+    EXPECT_GT(read_copies, 0);
+    EXPECT_EQ(write_copies, 0);
+    EXPECT_EQ(error_copies, 0);
+    EXPECT_EQ(close_copies, 0);
+
+    ::close(sv[0]);
+    ::close(sv[1]);
+}
+
+TEST(Channel, HandleEventSurvivesDestructionInCallback) {
+    EventLoop loop;
+    int sv[2];
+    ASSERT_EQ(::socketpair(AF_UNIX, SOCK_STREAM, 0, sv), 0);
+    auto holder = std::make_unique<Channel>(&loop, sv[0]);
+    Channel* ch = holder.get();
+    std::vector<std::string> order;
+    ch->SetReadCallback([&]() {
+        order.push_back("read");
+        ch->Remove();
+        holder.reset();
+    });
+    ch->SetWriteCallback([&]() { order.push_back("write"); });
+    ch->SetEventCallback([&]() { order.push_back("event"); });
+    ch->EnableRead();
+    ch->EnableWrite();
+
+    ch->SetREvent(EPOLLIN | EPOLLOUT);
+    ch->HandleEvent();
+
+    ASSERT_EQ(order.size(), 3u);
+    EXPECT_EQ(order[0], "read");
+    EXPECT_EQ(order[1], "write");
+    EXPECT_EQ(order[2], "event");
     ::close(sv[0]);
     ::close(sv[1]);
 }

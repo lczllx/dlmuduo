@@ -28,6 +28,8 @@ class EventLoop
 private:
     std::atomic<std::thread::id> _thread_id; // 实际运行事件循环的线程，Start() 时更新
     std::atomic<bool> _quit;     // Quit() 置 true，Start() 检查后退出循环
+    std::atomic<bool> _running;      // Start() 事件循环运行中
+    std::atomic<bool> _calling_task; // 正在执行任务队列（RunAllTask）
     int _eventfd;
     Poller _poller;
     std::unique_ptr<Channel> _event_channel;

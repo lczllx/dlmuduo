@@ -6,6 +6,7 @@
 #include <utility>
 #include <sys/eventfd.h>
 #include <unistd.h>
+#include <vector>
 
 namespace {
 struct MoveProbe {
@@ -174,4 +175,41 @@ TEST(EventLoop, ActiveBufferClearedBetweenIterations) {
     ::close(efd);
     EXPECT_EQ(read_calls, 2);
     EXPECT_EQ(callback_calls, 2);
+}
+
+TEST(EventLoop, TasksInLoopFromEventHandlerAndPendingTask) {
+    EventLoop loop;
+    int efd = eventfd(0, EFD_NONBLOCK);
+    ASSERT_GE(efd, 0);
+    Channel ch(&loop, efd);
+    std::vector<int> order;
+    ch.SetReadCallback([&]() {
+        uint64_t v = 0;
+        if (::read(efd, &v, sizeof(v)) < 0)
+            return;
+        order.push_back(1);
+        loop.TasksInLoop([&]() {
+            order.push_back(2);
+            // 在待执行任务内继续入队：本轮 RunAllTask 不会再处理新任务，
+            // 必须通过 eventfd 唤醒下一轮循环
+            loop.TasksInLoop([&]() {
+                order.push_back(3);
+                loop.Quit();
+            });
+        });
+        order.push_back(4);
+    });
+    ch.EnableRead();
+
+    uint64_t one = 1;
+    ASSERT_EQ(::write(efd, &one, sizeof(one)), static_cast<ssize_t>(sizeof(one)));
+    loop.Start();
+
+    ch.Remove();
+    ::close(efd);
+    ASSERT_EQ(order.size(), 4u);
+    EXPECT_EQ(order[0], 1);
+    EXPECT_EQ(order[1], 4);
+    EXPECT_EQ(order[2], 2);
+    EXPECT_EQ(order[3], 3);
 }
