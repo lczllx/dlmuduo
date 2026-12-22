@@ -26,7 +26,7 @@ class LoopThread;
 class EventLoop
 {
 private:
-    std::thread::id _thread_id;
+    std::atomic<std::thread::id> _thread_id; // 实际运行事件循环的线程，Start() 时更新
     std::atomic<bool> _quit;     // Quit() 置 true，Start() 检查后退出循环
     int _eventfd;
     Poller _poller;
