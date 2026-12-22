@@ -47,7 +47,9 @@ public:
     void Start();                 // 启动事件循环，Quit() 可安全退出
     void Quit();                  // 安全退出事件循环（可跨线程调用）
     void RunInLoop(const Tasks &t);
+    void RunInLoop(Tasks &&t);
     void TasksInLoop(const Tasks &t);
+    void TasksInLoop(Tasks &&t);
     bool IsInLoop();
     void UpdateEvent(Channel *channel);
     void RemoveEvent(Channel *channel);
