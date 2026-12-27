@@ -19,11 +19,12 @@ Connection::Connection(EventLoop *loop, uint64_t cone_id, int sockfd)
         _peer_addr = InetAddress(peer);
     }
 
-    _conne_channel.SetCloseCallback(std::bind(&Connection::HandleClose, this));
-    _conne_channel.SetReadCallback(std::bind(&Connection::HandleRead, this));
-    _conne_channel.SetWriteCallback(std::bind(&Connection::HandleWrite, this));
-    _conne_channel.SetErrorCallback(std::bind(&Connection::HandleError, this));
-    _conne_channel.SetEventCallback(std::bind(&Connection::HandleEvent, this));
+    // Channel 分发事件前会快照回调，只捕获 this，避免复制 bind 对象时的堆分配。
+    _conne_channel.SetCloseCallback([this]() { HandleClose(); });
+    _conne_channel.SetReadCallback([this]() { HandleRead(); });
+    _conne_channel.SetWriteCallback([this]() { HandleWrite(); });
+    _conne_channel.SetErrorCallback([this]() { HandleError(); });
+    _conne_channel.SetEventCallback([this]() { HandleEvent(); });
 }
 
 Connection::~Connection()
