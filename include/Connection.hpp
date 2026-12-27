@@ -8,6 +8,7 @@
 #include "CallbackTypes.hpp"
 #include "InetAddress.hpp"
 #include <memory>
+#include <string>
 
 /*对通信连接进行管理的模块，对socket，buffer，channel的整合
 由组件使用者设置各种回调*/
@@ -44,7 +45,7 @@ private:
     void EstablishedInLoop();
     void ReleaseInLoop();
     void ShutdownInLoop();
-    void SendInLoop(Buffer buf);
+    void SendInLoop(const char *data, size_t len);
     void EnableInactiveReleaseInLoop(int sec);
     void CancelInactiveReleaseInLoop();
     void UpgradeInLoop(const Any &context, const ConnectedCallBack &connected_cb, const ClosedCallBack &closed_cb, const MessageCallBack &message_cb, const AnyEventCallBack &event_cb);
@@ -70,7 +71,8 @@ public:
     void SetServerClosedCallBack(const ClosedCallBack &cb) { _server_closed_cb = cb; }
 
     void Established();                                                                                                                                                            // 连接获取后，所处的状态进行各种设置-设置事件回调，启动读监控，调用连接建立完成的回调
-    void Send(const char *data, size_t len);//将 data 拷贝到输出缓冲区并启动写事件监控，实际发送在 HandleWrite 异步完成
+    void Send(const char *data, size_t len); // 跨线程时复制数据，调用后可立即复用原内存
+    void Send(std::string &&data);          // 跨线程时将字符串移交给发送任务
     void EnableInactiveRelease(int sec);                                                                                                                                           // 启动非活跃销毁
     void CancelInactiveRelease();                                                                                                                                                  // 取消非活跃销毁
     void Shutdown();                                                                                                                                                               // 提供给使用者的关闭接口

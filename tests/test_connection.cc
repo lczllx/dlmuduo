@@ -5,6 +5,7 @@
 #include "epoll_ctl_spy.hpp"
 #include <string>
 #include <thread>
+#include <utility>
 #include <sys/socket.h>
 #include <sys/time.h>
 #include <unistd.h>
@@ -105,6 +106,38 @@ TEST(Connection, SendCrossThreadDirectWriteInLoop) {
 
     EXPECT_EQ(received, payload);
     EXPECT_EQ(test_spy::EpollCtlCallCount(), 0);
+    ::close(srv);
+}
+
+TEST(Connection, QueuedSendOwnsDataAndPreservesOrder) {
+    auto [srv, cli] = MakePair();
+    struct timeval tv{2, 0};
+    ASSERT_EQ(::setsockopt(srv, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof(tv)), 0);
+    EventLoop loop;
+    PtrConnection conn(new Connection(&loop, 1, cli));
+    conn->Established();
+
+    // 等发送线程退出后再启动 loop，确保任务不依赖调用方的内存。
+    const std::string expected = std::string("a\0b", 3) + std::string(2048, 'x');
+    std::thread sender([conn]() {
+        std::string first("a\0b", 3);
+        conn->Send(first.data(), first.size());
+        first.assign(3, 'z');
+        conn->Send(std::string());
+        std::string second(2048, 'x');
+        conn->Send(std::move(second));
+    });
+    sender.join();
+
+    std::string received(expected.size(), '\0');
+    std::thread reader([&]() {
+        ssize_t n = ::recv(srv, received.data(), received.size(), MSG_WAITALL);
+        EXPECT_EQ(n, static_cast<ssize_t>(expected.size()));
+        loop.Quit();
+    });
+    loop.Start();
+    reader.join();
+    EXPECT_EQ(received, expected);
     ::close(srv);
 }
 
