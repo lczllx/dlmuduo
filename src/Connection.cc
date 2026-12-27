@@ -3,6 +3,7 @@
 #include "log_system/lcz_log.h"
 #include <cstring>
 #include <cerrno>
+#include <utility>
 
 Connection::Connection(EventLoop *loop, uint64_t cone_id, int sockfd)
     : _conne_id(cone_id), _sockfd(sockfd), _enable_inactive_release(false), _loop(loop), _status(CONNECTING), _socket(sockfd), _conne_channel(loop, sockfd)
@@ -154,25 +155,24 @@ void Connection::ShutdownInLoop()
 
 // 将数据放到发送缓冲区 -》启动可写事件监控
 // 输出缓冲为空且未开启写监控时先尝试直写，写完不产生 epoll_ctl 开销
-void Connection::SendInLoop(Buffer buf)
+void Connection::SendInLoop(const char *data, size_t len)
 {
-    if (_status != CONNECTED)
-        return;
-    if (buf.ReadableBytes() == 0)
+    if (_status != CONNECTED || len == 0)
         return;
     if (_out_buffer.ReadableBytes() == 0 && !_conne_channel.WriteAble())
     {
-        ssize_t ret = _socket.NonBlockSend(buf.GetReadPtr(), buf.ReadableBytes());
+        ssize_t ret = _socket.NonBlockSend(data, len);
         if (ret < 0)
             return Release();
-        if (ret > 0)
-            buf.MoveReadoffset(static_cast<uint64_t>(ret));
-        if (buf.ReadableBytes() == 0)
+        data += ret;
+        len -= static_cast<size_t>(ret);
+        if (len == 0)
             return;
     }
-    _out_buffer.WriteBufferAndpush(buf);
+    // 已有待发数据时按序追加，部分写入时只缓存剩余字节。
+    _out_buffer.WriteAndpush(data, len);
     if (!_conne_channel.WriteAble())
-        _conne_channel.EnableWrite();//启动写事件监控
+        _conne_channel.EnableWrite();
 }
 
 void Connection::EnableInactiveReleaseInLoop(int sec)
@@ -210,39 +210,21 @@ void Connection::Send(const char *data, size_t len)
     if (len == 0)
         return;
     if (_loop->IsInLoop())
-    {
-        if (_status != CONNECTED)
-            return;
-        // 同线程且输出缓冲为空、未注册写事件：直接 NonBlockSend，
-        // 避免构造 Buffer / 任务对象，也避免无谓的 EPOLLOUT 注册
-        if (_out_buffer.ReadableBytes() == 0 && !_conne_channel.WriteAble())
-        {
-            ssize_t ret = _socket.NonBlockSend(data, len);
-            if (ret < 0)
-                return Release();
-            size_t sent = ret > 0 ? static_cast<size_t>(ret) : 0;
-            if (sent == len)
-                return;
-            // 余量入队并开启写监控，等 HandleWrite 继续发送
-            _out_buffer.WriteAndpush(data + sent, len - sent);
-            if (!_conne_channel.WriteAble())
-                _conne_channel.EnableWrite();
-            return;
-        }
-        Buffer buf;
-        buf.WriteAndpush(data, len);
-        SendInLoop(std::move(buf));
+        return SendInLoop(data, len);
+    Send(std::string(data, len));
+}
+
+void Connection::Send(std::string &&data)
+{
+    if (data.empty())
         return;
-    }
-    //操作时data可能释放了
-    Buffer buf;
-    buf.WriteAndpush(data, len);
-    // 任务持有 shared_ptr：排队期间连接可能已被 ReleaseInLoop 释放且队列中的
-    // 任务晚于释放执行，裸 this 会让 SendInLoop 在已析构对象上运行
-    auto task = [self = shared_from_this(), buf = std::move(buf)]() mutable {
-        self->SendInLoop(std::move(buf));
-    };
-    _loop->RunInLoop(std::function<void()>(std::move(task)));
+    if (_loop->IsInLoop())
+        return SendInLoop(data.data(), data.size());
+
+    // 任务持有连接和数据，排队期间调用方可释放原对象。
+    _loop->RunInLoop([self = shared_from_this(), data = std::move(data)]() {
+        self->SendInLoop(data.data(), data.size());
+    });
 }
 
 void Connection::EnableInactiveRelease(int sec)
