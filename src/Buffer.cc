@@ -12,7 +12,10 @@ void Buffer::MoveReadoffset(uint64_t len)
     if (len == 0)
         return;
     assert(len <= ReadableBytes());
-    _read_idx += len;
+    if (len == ReadableBytes())
+        clear(); // 全部读完，下一次 readv 直接复用整块空间
+    else
+        _read_idx += len;
 }
 
 void Buffer::MoveWriteoffset(uint64_t len)
