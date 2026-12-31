@@ -47,12 +47,12 @@ void TcpServer::RunAfter(const std::function<void()> &task, int delay)
 
 void TcpServer::Start()
 {
-    DLMUDUO_DEBUG("TcpServer::Start() begin");
+    LCZ_DEBUG("TcpServer::Start() begin");
     _pool.Create(); // 创建线程池的从属线程
-    DLMUDUO_DEBUG("TcpServer::Start() pool created");
+    LCZ_DEBUG("TcpServer::Start() pool created");
     _acceptor.SetAcceptorCallBack(std::bind(&TcpServer::NewConnection, this, std::placeholders::_1));//收到新连接的回调
     _acceptor.Listen(); // 将监听套接字挂到baseloop上面开始事件监控
-    DLMUDUO_DEBUG("TcpServer::Start() acceptor listening, entering base loop");
+    LCZ_DEBUG("TcpServer::Start() acceptor listening, entering base loop");
     _base_loop.Start();
 }
 

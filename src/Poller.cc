@@ -11,10 +11,10 @@ Poller::Poller() : _evs(MAX_EPOLLEVENTS)
     _epfd = epoll_create(MAX_EPOLLEVENTS);
     if (_epfd < 0)
     {
-        DLMUDUO_ERROR("epoll create failed");
+        LCZ_ERROR("epoll create failed");
         abort();
     }
-    DLMUDUO_DEBUG("Poller created epfd=%d", _epfd);
+    LCZ_DEBUG("Poller created epfd=%d", _epfd);
 }
 
 void Poller::Update(Channel *channel, int op)
@@ -27,7 +27,7 @@ void Poller::Update(Channel *channel, int op)
     int ret = epoll_ctl(_epfd, op, fd, &ev);
     if (ret < 0)
     {
-        DLMUDUO_ERROR("EpollCTL failed op=%d fd=%d errno=%d (%s)", op, fd, errno, strerror(errno));
+        LCZ_ERROR("EpollCTL failed op=%d fd=%d errno=%d (%s)", op, fd, errno, strerror(errno));
     }
 }
 
@@ -70,10 +70,10 @@ void Poller::Poll(std::vector<Channel *> *active)
     {
         if (errno  == EINTR)
         {
-            DLMUDUO_DEBUG("epoll_wait interrupted by signal");
+            LCZ_DEBUG("epoll_wait interrupted by signal");
             return;
         }
-        DLMUDUO_ERROR("Epollwait ERROR: %s", strerror(errno));
+        LCZ_ERROR("Epollwait ERROR: %s", strerror(errno));
         abort();
     }
     for (int i = 0; i < nfds; i++)

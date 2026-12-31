@@ -68,7 +68,7 @@ void TcpClient::connectInLoop()
     int sockfd = ::socket(AF_INET, SOCK_STREAM | SOCK_NONBLOCK | SOCK_CLOEXEC, IPPROTO_TCP);
     if (sockfd < 0)
     {
-        DLMUDUO_ERROR("%s socket create failed: %s", _name.c_str(), strerror(errno));
+        LCZ_ERROR("%s socket create failed: %s", _name.c_str(), strerror(errno));
         _state = kDisconnected;
         return;
     }
@@ -85,7 +85,7 @@ void TcpClient::connectInLoop()
         connecting(sockfd);
         break;
     default:
-        DLMUDUO_ERROR("%s connect failed: %s", _name.c_str(), strerror(savedErrno));
+        LCZ_ERROR("%s connect failed: %s", _name.c_str(), strerror(savedErrno));
         ::close(sockfd);
         _state = kDisconnected;
         break;
@@ -114,7 +114,7 @@ void TcpClient::handleWrite()
 
     if (err != 0)
     {
-        DLMUDUO_ERROR("%s connect failed (SO_ERROR): %s", _name.c_str(), strerror(err));
+        LCZ_ERROR("%s connect failed (SO_ERROR): %s", _name.c_str(), strerror(err));
         _channel->Remove();
         _channel.reset();
         ::close(sockfd);
@@ -135,7 +135,7 @@ void TcpClient::handleError()
     _channel.reset();
     ::close(sockfd);
     _state = kDisconnected;
-    DLMUDUO_ERROR("%s connect error", _name.c_str());
+    LCZ_ERROR("%s connect error", _name.c_str());
 }
 
 void TcpClient::newConnection(int sockfd)
@@ -153,7 +153,7 @@ void TcpClient::newConnection(int sockfd)
     conn->SetServerClosedCallBack(std::bind(&TcpClient::removeConnection, this, std::placeholders::_1));
     _connection = conn;
 
-    DLMUDUO_DEBUG("%s connected, fd=%d", _name.c_str(), sockfd);
+    LCZ_DEBUG("%s connected, fd=%d", _name.c_str(), sockfd);
     conn->Established(); // 切换 CONNECTED、启动读监控、触发 _connected_cb
 }
 

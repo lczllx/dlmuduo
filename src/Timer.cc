@@ -26,7 +26,7 @@ int TimerQueue::createTimerfd()
     int fd = ::timerfd_create(CLOCK_MONOTONIC, TFD_NONBLOCK | TFD_CLOEXEC);
     if (fd < 0)
     {
-        DLMUDUO_ERROR("timerfd_create failed");
+        LCZ_ERROR("timerfd_create failed");
         abort();
     }
     return fd;
@@ -40,7 +40,7 @@ void TimerQueue::readTimerfd()
     {
         if (errno == EAGAIN || errno == EINTR)
             return;
-        DLMUDUO_ERROR("read timerfd failed");
+        LCZ_ERROR("read timerfd failed");
     }
 }
 

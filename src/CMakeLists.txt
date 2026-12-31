@@ -31,8 +31,8 @@ target_include_directories(lczmuduo
 # 作为子目录引入时也向使用方传播该标准要求
 target_compile_features(lczmuduo PUBLIC cxx_std_20)
 
-# 线程库（替代裸 pthread）
-target_link_libraries(lczmuduo PUBLIC Threads::Threads)
+# 线程库（替代裸 pthread）；log_system 是公开头文件依赖，需传递其 include 路径与 fmt/jsoncpp
+target_link_libraries(lczmuduo PUBLIC Threads::Threads lcz::log_system)
 
 # 安装静态库
 install(TARGETS lczmuduo

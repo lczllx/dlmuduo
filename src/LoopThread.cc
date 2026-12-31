@@ -5,9 +5,9 @@ LoopThread::LoopThread() : _loop(nullptr), _thread(std::thread(&LoopThread::Thre
 
 // 线程入口：栈上分配 EventLoop，Start() 阻塞直到 Quit() 被调用
 void LoopThread::ThreadEntry() {
-    DLMUDUO_DEBUG("ThreadEntry() begin");
+    LCZ_DEBUG("ThreadEntry() begin");
     EventLoop loop;
-    DLMUDUO_DEBUG("ThreadEntry() EventLoop constructed, entering Start()");
+    LCZ_DEBUG("ThreadEntry() EventLoop constructed, entering Start()");
     {
         std::unique_lock<std::mutex> lock(_mutex);
         _loop = &loop;

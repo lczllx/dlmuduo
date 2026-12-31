@@ -17,7 +17,7 @@ void Acceptor::HandleRead() {
 
 int Acceptor::CreateServer(int port) {
     if (!_socket.CreateServer(port)) {
-        DLMUDUO_ERROR("CreateServer failed for port %d", port);
+        LCZ_ERROR("CreateServer failed for port %d", port);
         abort();
     }
     return _socket.Fd();

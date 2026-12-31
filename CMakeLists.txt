@@ -45,6 +45,17 @@ endif()
 # 线程库
 find_package(Threads REQUIRED)
 
+# log_system 外部依赖（git submodule）：与 dlmuduo 接入 lyqtRpc 的方式一致，
+# 通过 add_subdirectory 引入头文件库目标 lcz::log_system；宿主工程已提供该目标时
+# 直接复用，避免重复定义。
+if(NOT TARGET lcz::log_system)
+    if(NOT EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/log_system/CMakeLists.txt")
+        message(FATAL_ERROR
+            "log_system 子模块未初始化：请运行 git submodule update --init --recursive")
+    endif()
+    add_subdirectory(log_system)
+endif()
+
 # 加载子目录（静态库 lczmuduo）
 add_subdirectory(src)
 
@@ -63,6 +74,16 @@ if(LCZMUDUO_TOP_LEVEL)
     # 安装头文件（同时匹配 .hpp 和 .h）
     install(DIRECTORY include/
         DESTINATION include/lczmuduo
+        FILES_MATCHING
+        PATTERN "*.hpp"
+        PATTERN "*.h"
+    )
+
+    # 安装外部日志依赖头文件：公开头文件以 "log_system/lcz_log.h" 引用，
+    # 与独立 log_system 安装布局一致放到 include/log_system 下，保证下游用
+    # -I<prefix>/include 时可直接包含。
+    install(DIRECTORY log_system/include/
+        DESTINATION include
         FILES_MATCHING
         PATTERN "*.hpp"
         PATTERN "*.h"

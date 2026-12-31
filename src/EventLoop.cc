@@ -15,7 +15,7 @@ EventLoop::EventLoop() :
     _timerqueue(this) {
     _event_channel->SetReadCallback(std::bind(&EventLoop::ReadEventfd, this));
     _event_channel->EnableRead();
-    DLMUDUO_DEBUG("EventLoop constructed this=%p efd=%d", (void*)this, _eventfd);
+    LCZ_DEBUG("EventLoop constructed this=%p efd=%d", (void*)this, _eventfd);
 }
 
 EventLoop::~EventLoop() {
@@ -30,7 +30,7 @@ void EventLoop::Start() {
     // EventLoop 可能在别的线程构造、在当前线程 Start（如 TcpServer 的 base loop），
     // 以 Start 线程作为循环线程；seq_cst 保证与 Quit() 读取 thread_id / 写 _quit 的顺序
     _thread_id.store(std::this_thread::get_id(), std::memory_order_seq_cst);
-    DLMUDUO_DEBUG("EventLoop::Start() tid=%lu",
+    LCZ_DEBUG("EventLoop::Start() tid=%lu",
               (unsigned long)std::hash<std::thread::id>()(std::this_thread::get_id()));
     _running.store(true, std::memory_order_relaxed);
     // 复用活跃事件缓冲，避免每轮循环重新分配；每轮先清空上一轮的 Channel*
@@ -73,7 +73,7 @@ int EventLoop::CreateEventfd() {
     //EFD_CLOEXEC禁止进程复制 EFD_NONBLOCK启动非阻塞
     int efd = eventfd(0, EFD_CLOEXEC | EFD_NONBLOCK);
     if(efd < 0) {
-        DLMUDUO_ERROR("create eventfd failed");
+        LCZ_ERROR("create eventfd failed");
         abort();
     }
     return efd;
@@ -84,7 +84,7 @@ void EventLoop::ReadEventfd() {
     int ret = read(_eventfd, &res, sizeof(res));
     if(ret < 0) {
         if(errno == EINTR || errno == EAGAIN) return;
-        DLMUDUO_ERROR("read eventfd failed");
+        LCZ_ERROR("read eventfd failed");
         abort();
     }
 }
@@ -94,7 +94,7 @@ void EventLoop::WeakupEventfd() {
     int ret = write(_eventfd, &val, sizeof(val));//写入触发可读事件
     if(ret < 0) {
         if(errno == EINTR) return;
-        DLMUDUO_ERROR("write eventfd failed");
+        LCZ_ERROR("write eventfd failed");
         abort();
     }
 }

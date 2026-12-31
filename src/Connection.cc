@@ -28,7 +28,7 @@ Connection::Connection(EventLoop *loop, uint64_t cone_id, int sockfd)
 
 Connection::~Connection()
 {
-    DLMUDUO_DEBUG("release %p", this);
+    LCZ_DEBUG("release %p", this);
 }
 
 void Connection::HandleRead()
@@ -39,7 +39,7 @@ void Connection::HandleRead()
     {
         if (savedErrno == EAGAIN || savedErrno == EWOULDBLOCK || savedErrno == EINTR)
             return;
-        DLMUDUO_ERROR("socket Recv failed errno=%d (%s)", savedErrno, strerror(savedErrno));
+        LCZ_ERROR("socket Recv failed errno=%d (%s)", savedErrno, strerror(savedErrno));
         return ShutdownInLoop();
     }
     if (ret == 0)

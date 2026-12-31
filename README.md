@@ -19,8 +19,10 @@ A high-performance C++20 network library — a rewrite of Chen Shuo's [muduo](ht
 ## Quick Start
 
 ```bash
-git clone https://github.com/lczllx/dlmuduo.git
+git clone --recurse-submodules https://github.com/lczllx/dlmuduo.git
 cd dlmuduo
+# Existing checkout without submodules:
+# git submodule update --init --recursive
 
 # Install dependencies + build all targets
 bash autobuild/deps.sh
@@ -47,6 +49,8 @@ bash autobuild/deps.sh              # Auto-install build tools
 sudo bash autobuild/install.sh      # Install to /usr/local
 sudo bash autobuild/install.sh ~/local  # Or custom prefix
 ```
+
+Installed headers depend on the external `log_system` submodule (installed under `<prefix>/include/log_system`) as well as `{fmt}` and JsonCpp; downstream builds need those headers/libraries (link `-ljsoncpp`, and compile `{fmt}` in header-only mode).
 
 ```cpp
 #include <lczmuduo/TcpServer.hpp>
@@ -78,6 +82,7 @@ Full benchmarks: [docs/benchmark.md](docs/benchmark.md)
 ```
 dlmuduo/
 ├── include/        Public headers (TcpServer, EventLoop, Buffer, ...)
+├── log_system/     External header-only logger submodule (lcz::log_system)
 ├── src/            Core library (Reactor, Poller, Timer, ...)
 ├── net/http/       HTTP server + URL shortener
 ├── example/        Echo server + concurrent connection test

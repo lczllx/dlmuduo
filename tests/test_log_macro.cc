@@ -1,5 +1,5 @@
 // =============================================================================
-// test_log_macro.cc — DLMUDUO_* 日志宏的调用点级别检查
+// test_log_macro.cc — LCZ_* 日志宏的调用点级别检查
 // -----------------------------------------------------------------------------
 // 总测什么：
 //   lcz_log.h 的宏在调用 Logger 之前用 shouldLog 判断级别；被关闭的级别不在
@@ -22,9 +22,9 @@
 
 #include "log_system/lcz_log.h"
 
-static_assert(std::is_same<decltype(dlmuduo::getrootLogger()),
-                            const dlmuduo::Logger::ptr &>::value,
-              "getrootLogger() must return const ref to avoid shared_ptr refcount RMW");
+static_assert(std::is_same<decltype(lcz::getrootLogger()),
+                            lcz::Logger::ptr>::value,
+              "getrootLogger() must return a Logger::ptr snapshot by value");
 
 namespace {
 
@@ -35,18 +35,18 @@ std::atomic<size_t> g_allocation_count{0};
 // 把它留成 DEBUG 会让后续用例把所有 debug 日志打到 stdout。
 class RootLevelGuard {
 public:
-    explicit RootLevelGuard(dlmuduo::LogLevel::value level)
-        : _saved(dlmuduo::getrootLogger()->getLevel())
+    explicit RootLevelGuard(lcz::LogLevel::value level)
+        : _saved(lcz::getrootLogger()->getLevel())
     {
-        dlmuduo::getrootLogger()->setLevel(level);
+        lcz::getrootLogger()->setLevel(level);
     }
     ~RootLevelGuard()
     {
-        dlmuduo::getrootLogger()->setLevel(_saved);
+        lcz::getrootLogger()->setLevel(_saved);
     }
 
 private:
-    dlmuduo::LogLevel::value _saved;
+    lcz::LogLevel::value _saved;
 };
 
 }  // namespace
@@ -57,14 +57,14 @@ private:
 
 TEST(LogMacro, OffLevelDoesNotEvaluateArguments)
 {
-    RootLevelGuard guard(dlmuduo::LogLevel::value::OFF);
+    RootLevelGuard guard(lcz::LogLevel::value::OFF);
     int evaluated = 0;
 
-    DLMUDUO_DEBUG("evaluated=%d", ++evaluated);
-    DLMUDUO_INFO("evaluated=%d", ++evaluated);
-    DLMUDUO_WARN("evaluated=%d", ++evaluated);
-    DLMUDUO_ERROR("evaluated=%d", ++evaluated);
-    DLMUDUO_FATAL("evaluated=%d", ++evaluated);
+    LCZ_DEBUG("evaluated=%d", ++evaluated);
+    LCZ_INFO("evaluated=%d", ++evaluated);
+    LCZ_WARN("evaluated=%d", ++evaluated);
+    LCZ_ERROR("evaluated=%d", ++evaluated);
+    LCZ_FATAL("evaluated=%d", ++evaluated);
 
     EXPECT_EQ(0, evaluated);
 }
@@ -75,10 +75,10 @@ TEST(LogMacro, OffLevelDoesNotEvaluateArguments)
 
 TEST(LogMacro, EnabledDebugEvaluatesArguments)
 {
-    RootLevelGuard guard(dlmuduo::LogLevel::value::DEBUG);
+    RootLevelGuard guard(lcz::LogLevel::value::DEBUG);
     int evaluated = 0;
 
-    DLMUDUO_DEBUG("log macro probe evaluated=%d", ++evaluated);
+    LCZ_DEBUG("log macro probe evaluated=%d", ++evaluated);
 
     EXPECT_EQ(1, evaluated);
 }
@@ -89,19 +89,19 @@ TEST(LogMacro, EnabledDebugEvaluatesArguments)
 
 TEST(LogMacro, ShouldLogMatchesFilterBoundary)
 {
-    RootLevelGuard guard(dlmuduo::LogLevel::value::ERROR);
-    auto *logger = dlmuduo::getrootLogger().get();
+    RootLevelGuard guard(lcz::LogLevel::value::ERROR);
+    auto *logger = lcz::getrootLogger().get();
 
-    EXPECT_FALSE(logger->shouldLog(dlmuduo::LogLevel::value::DEBUG));
-    EXPECT_FALSE(logger->shouldLog(dlmuduo::LogLevel::value::INFO));
-    EXPECT_FALSE(logger->shouldLog(dlmuduo::LogLevel::value::WARN));
-    EXPECT_TRUE(logger->shouldLog(dlmuduo::LogLevel::value::ERROR));
-    EXPECT_TRUE(logger->shouldLog(dlmuduo::LogLevel::value::FATAL));
+    EXPECT_FALSE(logger->shouldLog(lcz::LogLevel::value::DEBUG));
+    EXPECT_FALSE(logger->shouldLog(lcz::LogLevel::value::INFO));
+    EXPECT_FALSE(logger->shouldLog(lcz::LogLevel::value::WARN));
+    EXPECT_TRUE(logger->shouldLog(lcz::LogLevel::value::ERROR));
+    EXPECT_TRUE(logger->shouldLog(lcz::LogLevel::value::FATAL));
 
     // OFF 允许的等级集合为空：任何级别都不应通过。
-    logger->setLevel(dlmuduo::LogLevel::value::OFF);
-    EXPECT_FALSE(logger->shouldLog(dlmuduo::LogLevel::value::DEBUG));
-    EXPECT_FALSE(logger->shouldLog(dlmuduo::LogLevel::value::FATAL));
+    logger->setLevel(lcz::LogLevel::value::OFF);
+    EXPECT_FALSE(logger->shouldLog(lcz::LogLevel::value::DEBUG));
+    EXPECT_FALSE(logger->shouldLog(lcz::LogLevel::value::FATAL));
 }
 
 // -----------------------------------------------------------------------------
@@ -147,19 +147,19 @@ __attribute__((noinline)) void operator delete[](void *p, std::size_t) noexcept
 
 TEST(LogMacro, OffLevelDoesNotAllocate)
 {
-    RootLevelGuard guard(dlmuduo::LogLevel::value::OFF);
+    RootLevelGuard guard(lcz::LogLevel::value::OFF);
     // 预热：确保单例与根日志器已完成惰性构造
-    (void)dlmuduo::getrootLogger();
+    (void)lcz::getrootLogger();
     int evaluated = 0;
     g_allocation_count.store(0);
     g_count_allocations = true;
     for (int i = 0; i < 100; ++i)
     {
-        DLMUDUO_DEBUG("evaluated=%d", ++evaluated);
-        DLMUDUO_INFO("evaluated=%d", ++evaluated);
-        DLMUDUO_WARN("evaluated=%d", ++evaluated);
-        DLMUDUO_ERROR("evaluated=%d", ++evaluated);
-        DLMUDUO_FATAL("evaluated=%d", ++evaluated);
+        LCZ_DEBUG("evaluated=%d", ++evaluated);
+        LCZ_INFO("evaluated=%d", ++evaluated);
+        LCZ_WARN("evaluated=%d", ++evaluated);
+        LCZ_ERROR("evaluated=%d", ++evaluated);
+        LCZ_FATAL("evaluated=%d", ++evaluated);
     }
     g_count_allocations = false;
 
