@@ -51,8 +51,10 @@ void TcpClient::stop()
             _connection->Shutdown();
         if (_channel)
         {
+            int sockfd = _channel->Fd();
             _channel->Remove();
             _channel.reset();
+            ::close(sockfd);
         }
         _state = kDisconnected;
     });

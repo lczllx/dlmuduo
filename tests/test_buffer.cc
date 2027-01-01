@@ -117,6 +117,24 @@ TEST(Buffer, MoveOffsets) {
     EXPECT_EQ(buf.ReadAsstringandpop(7), "4567890");
 }
 
+TEST(Buffer, FullDrainReusesCapacity) {
+    Buffer buf;
+    const std::string data(BUFFER_DEFAULT_SIZE + 1, 'x');
+    buf.WritestringAndpush(data);
+    const auto capacity = Capacity(buf);
+    buf.MoveReadoffset(1);
+    EXPECT_EQ(buf.HeadIdleSize(), 1u);
+    EXPECT_EQ(buf.ReadableBytes(), data.size() - 1);
+
+    buf.MoveReadoffset(buf.ReadableBytes());
+    EXPECT_EQ(buf.HeadIdleSize(), 0u);
+    EXPECT_EQ(buf.TailIdleSize(), capacity);
+    EXPECT_EQ(buf.ReadableBytes(), 0u);
+    buf.WritestringAndpush("next");
+    EXPECT_EQ(buf.ReadAsstringandpop(4), "next");
+    EXPECT_EQ(buf.TailIdleSize(), capacity);
+}
+
 TEST(Buffer, GeometricGrowth) {
     Buffer buf;
     EXPECT_EQ(Capacity(buf), uint64_t(BUFFER_DEFAULT_SIZE));
